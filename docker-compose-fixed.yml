@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: iabra-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  iabra-custom:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: iabra-custom
+    ports:
+      - "3000:8080"
+    volumes:
+      - open_webui_data:/app/backend/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_NAME=IABRA
+      - WEBUI_URL=http://localhost:3000
+      - ENABLE_SIGNUP=true
+      - ENABLE_LOGIN_FORM=false
+      - DEFAULT_USER_ROLE=admin
+      - ENABLE_ADMIN_CHAT_ACCESS=true
+      - ENABLE_COMMUNITY_SHARING=false
+      - ENABLE_MESSAGE_RATING=false
+      - ENABLE_RAG_WEB_SEARCH=false
+      - ENABLE_WEB_SEARCH=false
+      - WEBUI_AUTH=false
+      - WEBUI_SECRET_KEY=iabra-secret-key-2024
+      - DEFAULT_MODELS=llama3.2:latest
+      - DEFAULT_PROMPT_SUGGESTIONS=[{"title":"Criar função Python","content":"Crie uma função Python para"},{"title":"Revisar código","content":"Revise este código e sugira melhorias:"},{"title":"Explicar conceito","content":"Explique o conceito de"},{"title":"Debugar erro","content":"Ajude-me a debugar este erro:"}]
+
+volumes:
+  ollama_data:
+  open_webui_data:
+
+networks:
+  default:
+    name: iabra_network
